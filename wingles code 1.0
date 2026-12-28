@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AEGIS Assistant</title>
+<meta name="claude:search" content="Wingle is a sci-fi AI assistant app with a holographic HUD look and a PIN lock screen. Chat or speak with it, or switch to coding mode to write and debug code with copyable code blocks.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5f4fd;--ink:#1a1638;--dim:#625d85;--line:#0b8f6c;--hot:#d63d67;--panel:#fff;--edge:#dbd7f0;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#100e24;--ink:#f1efff;--dim:#a5a0c8;--line:#4ff0c0;--hot:#ff7a9c;--panel:#1c1940;--edge:#35306b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#100e24;--ink:#f1efff;--dim:#a5a0c8;--line:#4ff0c0;--hot:#ff7a9c;--panel:#1c1940;--edge:#35306b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--hot) 14%,transparent),transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Sora,system-ui,sans-serif}
+main{height:100%;max-width:680px;margin:auto;display:flex;flex-direction:column;gap:10px;padding:12px 16px}
+header{display:flex;align-items:center;gap:12px}
+h1{font-size:22px;margin:0}
+#clock{color:var(--dim);margin-left:auto;font-size:14px}
+button,textarea,summary{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:8px 14px}
+button,summary{cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--hot)}
+details{position:relative}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+#menu{position:absolute;right:0;top:110%;z-index:1;width:180px;display:grid;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--edge);border-radius:18px;box-shadow:0 12px 30px #0005}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--edge);border-radius:18px}
+.seg button{border:0;background:none}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#core{width:130px;height:130px;margin:8px auto;flex:none;border-radius:42% 58% 55% 45%;background:conic-gradient(var(--line),#7c6cff,var(--hot),var(--line));box-shadow:0 0 40px color-mix(in srgb,#7c6cff 60%,transparent);animation:morph 9s ease-in-out infinite alternate;transition:width .3s,height .3s}
+.chatting #core{width:56px;height:56px;margin:0 auto}
+.busy #core{animation-duration:1.2s}
+@keyframes morph{50%{border-radius:60% 40% 35% 65%;transform:rotate(160deg)}to{border-radius:45% 55% 65% 35%;transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#core{animation:none}}
+#status{text-align:center;color:var(--dim);margin:0;font-size:13px}
+#log{flex:1;min-height:0;overflow-y:auto}
+.m{width:fit-content;max-width:90%;background:var(--panel);border:1px solid var(--edge);border-radius:18px 18px 18px 4px;padding:10px 14px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{margin-left:auto;background:var(--ink);color:var(--bg);border-radius:18px 18px 4px 18px}
+pre{overflow-x:auto;white-space:pre;background:var(--bg);border-radius:10px;padding:10px;font:13px/1.45 ui-monospace,monospace}
+#quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#quick button{font-size:13px;padding:8px 2px}
+form{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;min-width:0;resize:none}
+#send{background:var(--line);color:var(--bg);border:0}
+#lock{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:2}
+#pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}
+#pad button{height:72px;border-radius:50%;font-size:22px}
+#dots{font-size:30px;letter-spacing:.4em;color:var(--line)}
+</style>
+</head>
+<body>
+<div id="lock" role="dialog" aria-label="PIN lock"><h1>Wingle</h1><p id="lockmsg" role="status">Enter your PIN</p><div id="dots">○○○○</div><div id="pad"></div></div>
+<main id="app" inert>
+<header><h1>Wingle</h1><span id="clock"></span><details id="more"><summary>Menu</summary><div id="menu"><button id="voice" type="button" aria-pressed="false">Voice off</button><button type="button" id="clear">Clear chat</button><button type="button" id="newpin">Change PIN</button><button type="button" id="lockbtn">Lock</button></div></details></header>
+<nav class="seg" aria-label="Mode"><button type="button" id="chat" aria-pressed="true">Chat</button><button type="button" id="code" aria-pressed="false">Code</button></nav>
+<div id="core" aria-hidden="true"></div>
+<p id="status" role="status">Connecting…</p>
+<div id="log" aria-live="polite"></div>
+<div id="quick" hidden><button type="button" data-p="Find and fix the bug in this code:">Debug</button><button type="button" data-p="Explain this code step by step:">Explain</button><button type="button" data-p="Write code that does this:">Write</button><button type="button" data-p="Review and improve this code:">Improve</button></div>
+<form id="f"><button id="mic" type="button" hidden>Speak</button><textarea id="q" rows="2" placeholder="Ask me anything" aria-label="Message"></textarea><button id="send" disabled>Send</button></form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let sample=null,speak=false,hist=[];
+const add=(t,u)=>{const d=document.createElement('div');d.className='m'+(u?' u':'');d.textContent=t;$('log').append(d);$('log').scrollTop=1e9;return d};
+const status=t=>$('status').textContent=t;
+add('Wingle booted. I rolled a natural 20 on initiative. What’s our quest?');
+let pin='0110',typed='',setting=false,coding=false;
+try{pin=localStorage.getItem('wingle-pin')||pin}catch(e){}
+const dots=()=>$('dots').textContent='●'.repeat(typed.length)+'○'.repeat(4-typed.length);
+const lock=(set)=>{setting=set;typed='';dots();$('lockmsg').textContent=set==='old'?'Enter your current PIN':'Enter your PIN';$('lock').hidden=false;$('app').inert=true;window.speechSynthesis?.cancel()};
+const unlock=()=>{$('lock').hidden=true;$('app').inert=false};
+const press=k=>{
+ if($('lock').hidden)return;
+ if(k==='Cancel'){if(setting)unlock();return}
+ typed=k==='⌫'?typed.slice(0,-1):typed+k;dots();
+ if(typed.length<4)return;
+ if(setting==='old'){const ok=typed===pin;typed='';dots();if(ok)setting=true;$('lockmsg').textContent=ok?'Choose a new 4-digit PIN':'Wrong PIN. Try again.';return}
+ if(setting){pin=typed;let saved=true;try{localStorage.setItem('wingle-pin',pin)}catch(e){saved=false}unlock();status(saved?'PIN changed':'PIN changed for this visit only')}
+ else if(typed===pin)unlock();
+ else{typed='';dots();$('lockmsg').textContent='Wrong PIN. Try again.'}
+};
+for(const k of ['1','2','3','4','5','6','7','8','9','Cancel','0','⌫']){const b=document.createElement('button');b.type='button';b.textContent=k;if(k==='Cancel')b.style.fontSize='14px';b.onclick=()=>press(k);$('pad').append(b)}
+document.addEventListener('keydown',e=>{if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫')});
+$('newpin').onclick=()=>lock('old');
+function playMusic(term){
+ const box=add('Which device should the music play on?');
+ const devices={'This device':'Keep your sound output set to this device.','Bluetooth':'Connect your speaker or headphones in Bluetooth settings first.','AirPlay':'On an Apple device, open Control Center and pick your AirPlay speaker or TV.'};
+ for(const [name,tip] of Object.entries(devices)){
+  const b=document.createElement('button');b.type='button';b.textContent=name;
+  b.onclick=()=>{const a=document.createElement('a');a.href='https://music.apple.com/'+(term?'us/search?term='+encodeURIComponent(term):'');a.target='_blank';a.rel='noopener';a.textContent='Open Apple Music';a.style.color='var(--line)';add(tip+' Then press play in Apple Music.\n').append(a);$('log').scrollTop=1e9};
+  box.append(document.createElement('br'),b);
+ }
+ $('log').scrollTop=1e9;
+}
+$('lockbtn').onclick=()=>lock(false);
+$('clear').onclick=()=>{if($('send').disabled)return;hist=[];$('log').textContent='';$('app').classList.remove('chatting');add('Chat cleared.')};
+const mode=c=>{coding=c;$('code').setAttribute('aria-pressed',c);$('chat').setAttribute('aria-pressed',!c);$('quick').hidden=!c;$('q').placeholder=c?'Paste code or describe it':'Ask me anything'};
+$('code').onclick=()=>mode(true);$('chat').onclick=()=>mode(false);
+$('menu').onclick=()=>$('more').open=false;
+$('quick').onclick=e=>{const p=e.target.dataset.p;if(p){$('q').value=p+'\n'+$('q').value;$('q').focus()}};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!coding){e.preventDefault();$('f').requestSubmit()}};
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});tick();setInterval(tick,10000);
+function render(el,t){
+ el.textContent='';
+ t.split('```').forEach((part,i)=>{
+  if(!(i%2)){el.append(part);return}
+  const code=part.replace(/^[\w+#-]*\n/,''),pre=document.createElement('pre'),b=document.createElement('button');
+  pre.textContent=code;b.type='button';b.textContent='Copy code';
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(code);b.textContent='Copied'}catch(e){b.textContent='Select the code to copy'}};
+  el.append(pre,b);
+ });
+}
+(async()=>{
+ try{sample=await window.claude?.use('sample')}catch(e){}
+ if(sample){$('send').disabled=false;status('Ready')}
+ else status('AI is unavailable here. Open this page while signed in to Claude.');
+})();
+$('voice').onclick=e=>{speak=!speak;e.target.textContent=speak?'Voice on':'Voice off';e.target.setAttribute('aria-pressed',speak);if(!speak)window.speechSynthesis?.cancel()};
+$('f').onsubmit=async e=>{
+ e.preventDefault();
+ const text=$('q').value.trim();
+ const song=!coding&&text.match(/^(?:(?:hey )?wingle[, ]+)?(?:(?:can|could) (?:you|u) )?(?:please )?play(?:\s+(.*))?$/i);
+ if(song){$('q').value='';add(text,true);$('app').classList.add('chatting');playMusic((song[1]||'').replace(/^(some )?music\b\s*/i,'').replace(/[?.!]+$/,''));return}
+ if(!text||!sample||$('send').disabled)return;
+ $('q').value='';$('send').disabled=true;add(text,true);
+ $('app').classList.add('chatting');const out=add('Thinking…');$('app').classList.add('busy');status('Working');
+ const msgs=[...hist.slice(-10),{role:'user',content:text}];
+ const first={role:'user',content:'You are Wingle, a cheerfully nerdy AI assistant who loves retro computers, tabletop RPGs, space trivia and weird science facts. Use playful nerd references and bad puns sparingly, never at the cost of a clear answer, and drop the jokes for serious or upsetting topics. You cannot control devices or run code. '+(coding?'Act as an expert coding helper: give working code in triple-backtick blocks, explain briefly, and point out bugs.':'Be concise, in plain text. Put any code in triple-backtick blocks.')+'\n\n'+msgs[0].content};
+ try{
+  const r=await sample([first,...msgs.slice(1)],{cache:false,onText:({text})=>{out.textContent=text;$('log').scrollTop=1e9}});
+  render(out,r.text);
+  if(r.truncated)out.append('\n(Cut off. Ask me to continue.)');
+  hist=[...msgs,{role:'assistant',content:r.text}];
+  if(speak&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(r.text))}
+  status('Ready');
+ }catch(err){
+  out.textContent=err.code==='rate_limited'?'Too many requests. Wait a moment, then send again.':'No reply came through. Try sending again.';
+  $('q').value=text;status('Ready');
+ }
+ $('app').classList.remove('busy');$('send').disabled=false;
+};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+ $('mic').hidden=false;
+ $('mic').onclick=()=>{
+  const r=new SR();
+  r.onresult=e=>{$('q').value=e.results[0][0].transcript;$('f').requestSubmit()};
+  r.onerror=()=>status('Microphone is blocked here. Use your keyboard’s dictation instead.');
+  r.onend=()=>{if($('status').textContent==='Listening')status('Ready')};
+  try{r.start();status('Listening')}catch(e){status('Microphone is busy. Try again.')}
+ };
+}
+</script>
+</body>
+</html>
